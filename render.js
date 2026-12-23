@@ -1,15 +1,15 @@
 // 画面。C# 那边告诉这里“有哪些物体、各在什么位置”，这里负责画出来。
-import * as T from './lib/three.module.min.js?v=bd411656';
-import * as G from './shaders.js?v=bd411656';
+import * as T from './lib/three.module.min.js?v=297297f5';
+import * as G from './shaders.js?v=297297f5';
 
 const FLOATS = 13; // 每个移动过的物体占几个数：编号 + 三个轴 + 位置
 const half = T.DataUtils.toHalfFloat;
-const SLICE = 25, NEAR = 45, SUN = 57; // 不动的大块按多少米高切一层；会动的东西离镜头多近就一定画；顺着阳光看离镜头多近的要留着投影子
+const SLICE = 25, NEAR = 45, SUN = 57, ABOVE = 60, BELOW = 35; // 不动的大块按多少米高切一层；会动的东西离镜头多近就一定留着影子；顺着阳光看离镜头多近的要留着投影子；往太阳那边、背太阳那边多远以内的才投影子
 const frustum = new T.Frustum(), viewProj = new T.Matrix4(), ball = new T.Sphere();
 
 export class View {
-  constructor(canvas, pictures) {
-    this.canvas = canvas; this.pictures = pictures;
+  constructor(canvas, pictures, things) {
+    this.canvas = canvas; this.pictures = pictures; this.things = things;
     const R = this.R = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     R.setPixelRatio(1); R.outputColorSpace = T.LinearSRGBColorSpace; R.toneMapping = T.NoToneMapping; R.autoClear = false; R.info.autoReset = false; R.sortObjects = true;
     const gl = R.getContext(); this.hdr = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
@@ -64,11 +64,13 @@ export class View {
     const flipped = new Uint32Array(index.length); for (let i = 0; i < index.length; i += 3) { flipped[i] = index[i]; flipped[i + 1] = index[i + 2]; flipped[i + 2] = index[i + 1]; }
     let at = 0; this.meshes.set(id, { v, n, t, index: flipped, subs: Array.from(subs, c => { const r = [at, c]; at += c; return r; }), parts: [] });
   }
+  /// Blender 做的东西：从小包里取出来。同一件画很多次，显卡里只存一份
+  thing(id, name) { const m = this.things.get(name); this.meshes.set(id, { ...m, subs: [[0, m.index.length]], parts: [], thing: true }); }
   picture(name, color) { const t = name && this.pictures[name]; if (!t) return null; if (color && t.colorSpace !== T.SRGBColorSpace) { t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; } return t; }
   material(id, m) {
-    const lit = m.kind === 'lit', clear = m.surface > .5, add = m.blend > 1.5, bump = this.picture(m.bump), glowMap = this.picture(m.glowMap, true), map = this.picture(m.map, true); if (clear && map) { map.wrapS = map.wrapT = m.name === '岩浆硬壳' ? T.RepeatWrapping : T.ClampToEdgeWrapping; }
+    const lit = m.kind === 'lit', clear = m.surface > .5, add = m.blend > 1.5, bump = this.picture(m.bump), glowMap = this.picture(m.glowMap, true), map = this.picture(m.map, true), mask = this.picture(m.mask); if (clear && map) { map.wrapS = map.wrapT = m.name === '岩浆硬壳' ? T.RepeatWrapping : T.ClampToEdgeWrapping; }
     const u = { ...this.u, uColor: { value: new T.Vector4(...m.color) }, uMap: { value: map || this.white }, uST: { value: new T.Vector4(...m.st) } }, d = { TAPS: 9 };
-    if (lit) { Object.assign(u, { uBump: { value: bump || this.flatBump }, uBumpScale: { value: m.bumpScale }, uSmooth: { value: m.smooth }, uMetal: { value: m.metal }, uGlow: { value: new T.Vector3(...m.glow) }, uGlowMap: { value: glowMap || this.white } }); if (bump) d.BUMP = 1; if (glowMap) d.GLOWMAP = 1; }
+    if (lit) { Object.assign(u, { uBump: { value: bump || this.flatBump }, uBumpScale: { value: m.bumpScale }, uSmooth: { value: m.smooth }, uMetal: { value: m.metal }, uGlow: { value: new T.Vector3(...m.glow) }, uGlowMap: { value: glowMap || this.white } }); if (bump) d.BUMP = 1; if (glowMap) d.GLOWMAP = 1; if (mask) { u.uMask = { value: mask }; d.MASK = 1; for (const t of [map, mask, glowMap]) t.wrapS = t.wrapT = T.ClampToEdgeWrapping; } }
     if (m.kind === 'particle') d.PARTICLE = 1; if (clear) d[add ? 'ADD' : 'ALPHA'] = 1;
     const make = more => new T.ShaderMaterial({ name: m.name, uniforms: u, defines: { ...d, ...more }, vertexShader: m.kind === 'particle' ? G.PARTICLE_VERTEX : G.VERTEX, fragmentShader: lit ? G.LIT : G.UNLIT, transparent: clear, depthWrite: !clear, side: m.cull < .5 ? T.DoubleSide : T.FrontSide, ...(clear ? add ? { blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor } : { blending: T.NormalBlending } : { blending: T.NoBlending }) });
     this.looks.set(id, { id, info: m, u, make, order: clear ? /硬壳/.test(m.name) ? 1 : /影子/.test(m.name) ? 2 : 3 : lit ? 0 : 1, solid: null, inst: null });
@@ -80,7 +82,7 @@ export class View {
     for (const [i, on, mesh, mats, cast, still, name] of list) {
       const n = this.nodes[i] ||= { i, slots: [], m: new Float32Array(16), has: false, still: !!still, batched: null };
       if (n.batched) this.unbatch(n); this.leave(n); n.on = !!on; if (!on) continue;
-      Object.assign(n, { mesh, mats, cast: !!cast, name }); if (n.still && !this.built) continue; this.enter(n); if (n.has) this.move(n);
+      Object.assign(n, { mesh, mats, cast: !!cast, name }); if (n.still && !this.built && !this.meshes.get(mesh).thing) continue; this.enter(n); if (n.has) this.move(n);
     }
   }
   enter(n) {
@@ -95,40 +97,44 @@ export class View {
     for (const s of n.slots) { const g = s.g, last = g.list.pop(); this.dirty.add(g); if (last !== n) { g.list[s.at] = last; for (const o of last.slots) if (o.g === g) o.at = s.at; g.data.set(last.m, s.at * 16); } } n.slots.length = 0;
   }
   group(mesh, sub, mat, cast) {
-    const k = this.looks.get(mat), geo = mesh.parts[sub] ||= part(mesh, sub), o = new T.InstancedMesh(geo, this.solid(mat), 4); o.instanceMatrix.setUsage(T.DynamicDrawUsage); o.frustumCulled = false; o.renderOrder = k.order; o.matrixAutoUpdate = false; if (cast) o.layers.enable(1); if (!geo.boundingSphere) geo.computeBoundingSphere(); this.scene.add(o); return { mesh: o, list: [], room: 4, data: new Float32Array(64), seen: new Int32Array(4), count: -1 }; // data 是全部成员的矩阵，显卡里只放看得见的
+    const k = this.looks.get(mat), geo = mesh.parts[sub] ||= part(mesh, sub), o = new T.InstancedMesh(geo, this.solid(mat), 4); o.instanceMatrix.setUsage(T.DynamicDrawUsage); o.frustumCulled = false; o.renderOrder = k.order; o.matrixAutoUpdate = false; if (cast) o.layers.enable(1); if (!geo.boundingSphere) geo.computeBoundingSphere(); this.scene.add(o); return { mesh: o, list: [], room: 4, data: new Float32Array(64), seen: new Int32Array(4), late: new Int32Array(4), count: -1, view: -1 }; // data 是全部成员的矩阵，显卡里只放看得见的
   }
-  grow(g) { g.room *= 2; const a = new Float32Array(g.room * 16); a.set(g.data); g.mesh.instanceMatrix = new T.InstancedBufferAttribute(new Float32Array(g.room * 16), 16).setUsage(T.DynamicDrawUsage); g.data = a; g.seen = new Int32Array(g.room); g.count = -1; this.dirty.add(g); }
+  grow(g) { g.room *= 2; const a = new Float32Array(g.room * 16); a.set(g.data); g.mesh.instanceMatrix = new T.InstancedBufferAttribute(new Float32Array(g.room * 16), 16).setUsage(T.DynamicDrawUsage); g.data = a; g.seen = new Int32Array(g.room); g.late = new Int32Array(g.room); g.count = g.view = -1; this.dirty.add(g); }
   move(n) { for (const s of n.slots) { s.g.data.set(n.m, s.at * 16); this.dirty.add(s.g); } }
 
   /// 每帧画之前挑出看得见的：雾是指数平方的，超过 2.1 / 浓度 就什么也看不见了
   cull() {
     const c = this.cam, at = c.position, sun = this.u.uDir.value, fog = this.u.uFog.value.w, lim = Math.min(fog > 0 ? 2.1 / fog : Infinity, c.far);
-    for (const o of this.batches) o.visible = o.geometry.boundingBox.distanceToPoint(at) <= lim;
+    for (const o of this.batches) { const b = o.geometry.boundingSphere, along = (b.center.x - at.x) * sun.x + (b.center.y - at.y) * sun.y + (b.center.z - at.z) * sun.z; o.userData.view = o.geometry.boundingBox.distanceToPoint(at) <= lim; o.userData.shade = (o.layers.mask & 2) !== 0 && along - b.radius < ABOVE && along + b.radius > -BELOW; }
     frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
     for (const g of this.groups.values()) {
-      const list = g.list, data = g.data, seen = g.seen, s = g.mesh.geometry.boundingSphere, sx = s.center.x, sy = s.center.y, sz = s.center.z; let count = 0, changed = this.dirty.has(g); const casts = g.mesh.layers.mask & 2;
+      const list = g.list, data = g.data, seen = g.seen, late = g.late, s = g.mesh.geometry.boundingSphere, sx = s.center.x, sy = s.center.y, sz = s.center.z; let count = 0, more = 0, changed = this.dirty.has(g); const casts = g.mesh.layers.mask & 2;
       for (let i = 0, a = 0; i < list.length; i++, a += 16) {
         const x = data[a] * sx + data[a + 4] * sy + data[a + 8] * sz + data[a + 12], y = data[a + 1] * sx + data[a + 5] * sy + data[a + 9] * sz + data[a + 13], z = data[a + 2] * sx + data[a + 6] * sy + data[a + 10] * sz + data[a + 14];
         const r = s.radius * Math.sqrt(Math.max(data[a] ** 2 + data[a + 1] ** 2 + data[a + 2] ** 2, data[a + 4] ** 2 + data[a + 5] ** 2 + data[a + 6] ** 2, data[a + 8] ** 2 + data[a + 9] ** 2 + data[a + 10] ** 2));
-        const d = Math.sqrt((x - at.x) ** 2 + (y - at.y) ** 2 + (z - at.z) ** 2) - r;
-        if (d >= NEAR) {
-          const along = (x - at.x) * sun.x + (y - at.y) * sun.y + (z - at.z) * sun.z, shades = casts && Math.abs(along) < 140 && (d + r) ** 2 - along * along < (SUN + r) ** 2; // 远处或画面外的，影子可能落进画面
-          if (!shades) { if (d >= lim) continue; ball.center.set(x, y, z); ball.radius = r; if (!frustum.intersectsSphere(ball)) continue; }
-        }
-        if (seen[count] !== i) { seen[count] = i; changed = true; } count++;
+        const d = Math.sqrt((x - at.x) ** 2 + (y - at.y) ** 2 + (z - at.z) ** 2) - r; ball.center.set(x, y, z); ball.radius = r;
+        if (d < lim && frustum.intersectsSphere(ball)) { if (seen[count] !== i) { seen[count] = i; changed = true; } count++; continue; }
+        if (!casts) continue; const along = (x - at.x) * sun.x + (y - at.y) * sun.y + (z - at.z) * sun.z; // 远处或画面外的，影子可能落进画面
+        if (along - r < ABOVE && along + r > -BELOW && (d < NEAR || (d + r) ** 2 - along * along < (SUN + r) ** 2)) late[more++] = i;
       }
+      if (g.view !== count) { g.view = count; changed = true; } for (let i = 0; i < more; i++, count++) if (seen[count] !== late[i]) { seen[count] = late[i]; changed = true; } // 看得见的排在前面，只投影子的排在后面
       if (count !== g.count) { g.count = count; changed = true; }
-      g.mesh.count = count; g.mesh.visible = count > 0; if (!changed || !count) continue;
+      if (!changed || !count) continue;
       const attr = g.mesh.instanceMatrix, out = attr.array; for (let i = 0; i < count; i++) for (let k = 0, from = seen[i] * 16, to = i * 16; k < 16; k++) out[to + k] = data[from + k];
       attr.clearUpdateRanges(); attr.addUpdateRange(0, count * 16); attr.needsUpdate = true;
     }
     this.dirty.clear();
   }
+  /// 画影子的时候和画画面的时候，各画哪些
+  choose(shadow) {
+    for (const o of this.batches) o.visible = shadow ? o.userData.shade : o.userData.view;
+    for (const g of this.groups.values()) { g.mesh.count = shadow ? g.count : g.view; g.mesh.visible = g.mesh.count > 0; }
+  }
 
   /// 不会动的东西，按材质和高度分层合并成几大块
   build() {
     this.built = true; const bins = new Map();
-    for (const n of this.nodes) { if (!n?.still || !n.on || !n.has) continue; const mesh = this.meshes.get(n.mesh); n.batched = []; n.mats.forEach((mat, k) => { const cast = this.casts(n, mat), key = mat + (cast ? 'c' : ''), m = n.m, [x, y, z] = mesh.mid ||= middle(mesh.v), slice = Math.floor((m[1] * x + m[5] * y + m[9] * z + m[13]) / SLICE); let layers = bins.get(key); if (!layers) bins.set(key, layers = new Map()); let b = layers.get(slice); if (!b) layers.set(slice, b = { mat, cast, items: [] }); b.items.push({ n, mesh, sub: mesh.subs[Math.min(k, mesh.subs.length - 1)] }); }); }
+    for (const n of this.nodes) { if (!n?.still || !n.on || !n.has) continue; const mesh = this.meshes.get(n.mesh); if (mesh.thing) continue; n.batched = []; n.mats.forEach((mat, k) => { const cast = this.casts(n, mat), key = mat + (cast ? 'c' : ''), m = n.m, [x, y, z] = mesh.mid ||= middle(mesh.v), slice = Math.floor((m[1] * x + m[5] * y + m[9] * z + m[13]) / SLICE); let layers = bins.get(key); if (!layers) bins.set(key, layers = new Map()); let b = layers.get(slice); if (!b) layers.set(slice, b = { mat, cast, items: [] }); b.items.push({ n, mesh, sub: mesh.subs[Math.min(k, mesh.subs.length - 1)] }); }); }
     for (const layers of bins.values()) for (const b of layers.values()) {
       let nv = 0, ni = 0; for (const it of b.items) { it.map = new Map(); for (let i = 0; i < it.sub[1]; i++) { const x = it.mesh.index[it.sub[0] + i]; if (!it.map.has(x)) it.map.set(x, nv++); } ni += it.sub[1]; }
       const v = new Float32Array(nv * 3), nn = new Float32Array(nv * 3), t = new Float32Array(nv * 2), index = new Uint32Array(ni); let at = 0; const geo = new T.BufferGeometry();
@@ -190,9 +196,9 @@ export class View {
     const R = this.R, u = this.u; if (!this.targets) this.prepare(); R.info.reset(); this.frame++; this.cull();
     if (this.frame % this.shadowEvery === 0 || this.frame < 3) { // 太阳的影子：只照镜头附近，对齐到格子上，走动时影子边缘不会抖
       const S = this.sunCam, r = 32, f = new T.Vector3(); this.cam.getWorldDirection(f); const mid = this.cam.position.clone().addScaledVector(f, 11); S.left = S.bottom = -r; S.right = S.top = r; S.up.set(0, 0, 1); S.position.set(0, 0, 0).addScaledVector(u.uDir.value, 1); S.lookAt(0, 0, 0); S.updateMatrixWorld(); const q = S.quaternion, inv = q.clone().invert(), step = 2 * r / this.shadow.width, l = mid.clone().applyQuaternion(inv); l.x = Math.round(l.x / step) * step; l.y = Math.round(l.y / step) * step; l.applyQuaternion(q);
-      S.position.copy(l).addScaledVector(u.uDir.value, 130); S.updateMatrixWorld(); S.updateProjectionMatrix(); u.uShadowMatrix.value.multiplyMatrices(S.projectionMatrix, S.matrixWorldInverse); this.scene.overrideMaterial = this.depthOnly; R.setRenderTarget(this.shadow); R.clear(true, true, false); R.render(this.scene, S); this.scene.overrideMaterial = null;
+      S.position.copy(l).addScaledVector(u.uDir.value, 130); S.updateMatrixWorld(); S.updateProjectionMatrix(); u.uShadowMatrix.value.multiplyMatrices(S.projectionMatrix, S.matrixWorldInverse); this.choose(true); this.scene.overrideMaterial = this.depthOnly; R.setRenderTarget(this.shadow); R.clear(true, true, false); R.render(this.scene, S); this.scene.overrideMaterial = null;
     }
-    const t = this.targets, sky = this.skyMesh.material.uniforms; sky.uInverse.value.multiplyMatrices(this.cam.matrixWorld, this.cam.projectionMatrixInverse); R.setRenderTarget(t.main); R.clear(true, true, false); R.render(this.scene, this.cam);
+    this.choose(false); const t = this.targets, sky = this.skyMesh.material.uniforms; sky.uInverse.value.multiplyMatrices(this.cam.matrixWorld, this.cam.projectionMatrixInverse); R.setRenderTarget(t.main); R.clear(true, true, false); R.render(this.scene, this.cam);
     this.draw('bright', t.main, t.down[0]); for (let i = 1; i < t.down.length; i++) { this.draw('h', t.down[i - 1], t.side[i]); this.draw('v', t.side[i], t.down[i]); } let low = t.down[t.down.length - 1]; for (let i = t.down.length - 2; i >= 0; i--) low = this.draw('mix', t.down[i], t.up[i], { b: low.texture });
     this.draw('final', t.main, null, { b: low.texture, uSeed: this.frame % 61 });
   }
@@ -228,4 +234,16 @@ function gradeTable(contrast, saturation) {
   const open = Array.from({ length: N }, (_, i) => Math.max(0, (10 ** ((i / (N - 1) - .386036) / .244161) - .047996) / 5.555556));
   for (let b = 0, o = 0; b < N; b++) for (let g = 0; g < N; g++) for (let r = 0; r < N; r++, o += 4) { let c = aces([open[r], open[g], open[b]]).map(v => Math.max((10 ** (((.244161 * Math.log10(5.555556 * v + .047996) + .386036 - .4135884) * (1 + contrast / 100) + .4135884 - .386036) / .244161) - .047996) / 5.555556, 0)); const u = dot(c, [.2126729, .7151522, .0721750]); c = c.map(v => toScreen(Math.max(0, Math.min(1, u + (v - u) * (1 + saturation / 100))))); d[o] = half(c[0]); d[o + 1] = half(c[1]); d[o + 2] = half(c[2]); d[o + 3] = half(1); }
   const t = new T.Data3DTexture(d, N, N, N); t.format = T.RGBAFormat; t.type = T.HalfFloatType; t.minFilter = t.magFilter = T.LinearFilter; t.wrapS = t.wrapT = t.wrapR = T.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t;
+}
+
+/// 解开 Blender 做的那包东西（格式见 Blender/export.py）：每件一份点、法线、贴图坐标、三角形
+export async function unpack(bytes) {
+  const raw = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), size = raw[0] | raw[1] << 8 | raw[2] << 16 | raw[3] << 24, head = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + size))), out = new Map(); let at = 4 + size;
+  const wide = n => { const a = new Uint16Array(n); let sum = 0; for (let i = 0; i < n; i++) { sum = sum + (raw[at + i] | raw[at + n + i] << 8) & 65535; a[i] = sum; } at += n * 2; return a; }, thin = n => { const a = new Uint8Array(n); let sum = 0; for (let i = 0; i < n; i++) { sum = sum + raw[at + i] & 255; a[i] = sum; } at += n; return a; };
+  for (const [name, k, n, count] of head) {
+    const P = [0, 1, 2].map(() => wide(n)), N = [0, 1, 2].map(() => thin(n)), U = [0, 1].map(() => wide(n)), I = wide(count), v = new Float32Array(n * 3), nn = new Float32Array(n * 3), t = new Float32Array(n * 2), index = new Uint32Array(count);
+    for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { const f = c === 2 ? -1 : 1; v[i * 3 + c] = (P[c][i] << 16 >> 16) * k * f; nn[i * 3 + c] = (N[c][i] << 24 >> 24) / 127 * f; } t[i * 2] = U[0][i] / 65535; t[i * 2 + 1] = U[1][i] / 65535; } // Z 轴和 Unity 相反
+    for (let i = 0; i < count; i += 3) { index[i] = I[i]; index[i + 1] = I[i + 2]; index[i + 2] = I[i + 1]; } out.set(name, { v, n: nn, t, index });
+  }
+  return out;
 }

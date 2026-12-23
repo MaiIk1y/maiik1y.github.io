@@ -20,7 +20,7 @@ void main() {
 export const LIT = `
 precision highp float; precision highp sampler2DShadow;
 varying vec3 vP, vN; varying vec2 vT; varying float vZ;
-uniform sampler2D uMap, uBump, uGlowMap, uEnv; uniform sampler2DShadow uShadow;
+uniform sampler2D uMap, uBump, uGlowMap, uMask, uEnv; uniform sampler2DShadow uShadow;
 uniform vec4 uColor, uFog, uLightAt[${LIGHTS}]; uniform vec3 uGlow, uAmb[3], uSun, uDir, uLight[${LIGHTS}];
 uniform float uSmooth, uMetal, uBumpScale, uShadowPower, uReflect, uTexel; uniform mat4 uShadowMatrix; uniform int uLights;
 
@@ -50,12 +50,17 @@ void main() {
   if (det != 0.) n = normalize(normalize(S) * det * t.x + normalize(B) * det * t.y + n * t.z);
 #endif
   vec3 v = normalize(cameraPosition - vP);
-  float omr = .96 * (1. - uMetal), pr = 1. - uSmooth, r = max(pr * pr, .0078125), r2 = r * r, norm = r * 4. + 2.;
-  vec3 diff = a.rgb * omr, spec = mix(vec3(.04), a.rgb, uMetal);
+#ifdef MASK
+  vec2 k_ = texture2D(uMask, vT).rg; float metal = k_.r, smoothly = k_.g * uSmooth; // 每一处有多像金属、多光滑，看贴图
+#else
+  float metal = uMetal, smoothly = uSmooth;
+#endif
+  float omr = .96 * (1. - metal), pr = 1. - smoothly, r = max(pr * pr, .0078125), r2 = r * r, norm = r * 4. + 2.;
+  vec3 diff = a.rgb * omr, spec = mix(vec3(.04), a.rgb, metal);
   vec3 amb = n.y > 0. ? mix(uAmb[1], uAmb[0], n.y * (1.4 - .4 * n.y)) : mix(uAmb[1], uAmb[2], -n.y * (1.4 + .4 * n.y));
   vec3 rf = reflect(-v, n), env = texture2D(uEnv, vec2(asin(clamp(rf.y, -1., 1.)) / 3.14159 * (63. / 64.) + .5, (pr * 7. + .5) / 8.)).rgb * uReflect;
   float fr = 1. - clamp(dot(n, v), 0., 1.); fr *= fr; fr *= fr;
-  vec3 c = amb * diff + env * (1. / (r2 + 1.)) * mix(spec, vec3(clamp(uSmooth + 1. - omr, 0., 1.)), fr);
+  vec3 c = amb * diff + env * (1. / (r2 + 1.)) * mix(spec, vec3(clamp(smoothly + 1. - omr, 0., 1.)), fr);
   float nl = clamp(dot(n, uDir), 0., 1.);
   if (nl > 0.) c += uSun * nl * shade(vP, flat_) * (diff + shine(spec, r2, norm, n, uDir, v));
   for (int i = 0; i < ${LIGHTS}; i++) {
