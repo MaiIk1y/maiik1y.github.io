@@ -1,7 +1,7 @@
 {
   "mainAssemblyName": "game",
   "resources": {
-    "hash": "sha256-HBF1SIfiw2eH/tdDWYPdVCUdCdzF7F+b/JaYfyDtGqo=",
+    "hash": "sha256-wELQ3rumU/Ml+qHN5NpEK57hfjsRKVH2RdNZyRGO+T8=",
     "jsModuleNative": {
       "dotnet.native.8.0.34.f7ifxj2smy.js": "sha256-F/LgLovcQXT9+2sxcqOVWmRGTQmkv/0Sb42DDwayL60="
     },
@@ -9,22 +9,22 @@
       "dotnet.runtime.8.0.34.k9ikcqrpw2.js": "sha256-yfeZF+44sm5Vmntzx5cJUWTQnreqOew1wNJPII7IWP4="
     },
     "wasmNative": {
-      "dotnet.native.wasm": "sha256-ZhIOiNurgPlSRCbqKSJdX7zyKn7eNl6WLeBUY4H21P4="
+      "dotnet.native.wasm": "sha256-oIO1HsZW/S2ER3mqIY4KC1nP4B6TSuFxpJ0pqDnN+Hs="
     },
     "assembly": {
-      "game.wasm": "sha256-baDgYJCEd35dkZGD42vI4QkQxXd+3H3sqM48UuG0KNk=",
+      "game.wasm": "sha256-ZBnC9fd5O1hjd5LpiZvkyjlyMw+PmRPbHKUZMUy07QA=",
       "System.Collections.Concurrent.wasm": "sha256-innOGmSwzdCKwUTSnimSKMvTiRpSQZ275LUzYjqKcSU=",
-      "System.Collections.wasm": "sha256-2E5jUGJGGFntDNTHoUxlYoQ9RGSZcKRjh0esScg6dg0=",
+      "System.Collections.wasm": "sha256-LZf+1Rqv/r9hai0RnTt8bzlUGduarhueBwxqOBCyG7Y=",
       "System.Console.wasm": "sha256-x21oyv5xv1/DpgudFPLYWBqxASVUzz+/l142O78nQf0=",
-      "System.Linq.wasm": "sha256-eou6In3E+ZtbJQfxNLd66s4m8puQ9nAJtSPHtL+2ZvU=",
+      "System.Linq.wasm": "sha256-WeRY8YZaH7cGCTeRPb1E4ztbgI2ODv8W0DgbQkfPvJk=",
       "System.Memory.wasm": "sha256-X4OMCFSQ+dnLe7Ja5IMR1APSu0a8Ng90i1agM6SdtYA=",
       "System.Net.NetworkInformation.wasm": "sha256-o9XUe6tf1SApo66ER9ND5+rowF+Z31Vrld7SfvUJYEQ=",
       "System.Net.Primitives.wasm": "sha256-mlEt5NxcUdJ6a1yNl4Ch89FW4DgIF3KjUi8OLjHyHe8=",
-      "System.Private.CoreLib.wasm": "sha256-VTM6mdPAYPiIdDajh2z6ekymNahrvc0GTE17mkARCQc=",
+      "System.Private.CoreLib.wasm": "sha256-wW1zhQJ3kEoTUdcOEiDle29qevNjKHx81kr+jJdxuCA=",
       "System.Private.Uri.wasm": "sha256-BEJhqzn2nHIcEWgtWcd7MCaNTK3TyCLqv+f+l1kTVZA=",
       "System.Runtime.InteropServices.JavaScript.wasm": "sha256-v9PS3PaTXaeKU9dsLIcELSd+RvVdQfjPn4lKnxsjETI=",
       "System.Runtime.InteropServices.wasm": "sha256-1z5wA13den/aIeYzJA2WP5eJZG9dzZUeRmkAsB6+BWM=",
-      "System.Runtime.wasm": "sha256-bNMMoAbjqHLCMuFzzPsgUI/Pqto9kjDGu8EQTY8spi4=",
+      "System.Runtime.wasm": "sha256-zlydOObRFlbdrAngNVKyhfH+xmgEXeVYx1zL8nlhJ0Q=",
       "System.Text.RegularExpressions.wasm": "sha256-vqlE3+6ljGkixUrGjJ8C8mj/WkX0yFZw6/AzLEtTjKo=",
       "System.Threading.wasm": "sha256-eTteEMmUHdDtPSq55wwuWQ6vLSpIDjVDtNiIaj96PcY="
     }
