@@ -457,11 +457,13 @@ function build() {
     if (dash.visible) for (let i = 0; i < 40; i++) { const a = TAU * i / 40 + t * .25; o3.position.set(1.02 * sin(a), 0, 1.02 * cos(a)); o3.rotation.set(0, a, 0); o3.updateMatrix(); dash.setMatrixAt(i, o3.matrix); } dash.instanceMatrix.needsUpdate = true;
     slash.material.opacity = tc >= 0 && tc < .4 ? 1.4 * (1 - tc / .4) : 0; slash.scale.set(tc < 0 ? 0 : min(1.3, .2 + tc * 9), 1, 1);
     const o = tc < 0 ? 0 : smooth(.12, 1.35, tc), rot = apple.rotation.y;
-    A.set(mix(.86, 1.2, drop) * o, .55 * sin(PI * min(1, o * 1.05)) * .7 + (GROUND + .93 * size) * o, mix(1.35, 1.15, drop) * smooth(0, .9, o));
+    // 先贴着切面平移出去，离开下半个苹果后再翻面
+    const slide = tc < 0 ? 0 : smooth(.12, .85, tc), turn = tc < 0 ? 0 : smooth(.72, 1.5, tc);
+    A.set(mix(.86, 1.14, drop) * slide, mix(.05 * slide, GROUND + .93 * size, turn) + .2 * sin(PI * turn), mix(2, 1.75, drop) * slide);
     upper.scale.setScalar(size); lower.scale.setScalar(size); lower.position.y = GROUND * (1 - size);
     // 上半个苹果翻过来靠在雪地上，切面朝向看的人
     upper.position.copy(A).applyAxisAngle(o3.up, -rot); upper.rotation.set(0, 0, 0);
-    if (o > 0) { const q1 = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -1.86 * o), q2 = new T.Quaternion().setFromAxisAngle(o3.up, -.34 * o), qA = new T.Quaternion().setFromAxisAngle(o3.up, rot * (1 - o) + (0) * o), qi = new T.Quaternion().setFromAxisAngle(o3.up, -rot); upper.quaternion.copy(qi).multiply(q2).multiply(q1).multiply(qA); }
+    if (o > 0) { const q1 = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -1.86 * turn), q2 = new T.Quaternion().setFromAxisAngle(o3.up, -.34 * turn), qA = new T.Quaternion().setFromAxisAngle(o3.up, rot * (1 - o) + (0) * o), qi = new T.Quaternion().setFromAxisAngle(o3.up, -rot); upper.quaternion.copy(qi).multiply(q2).multiply(q1).multiply(qA); }
     faceM.emissiveIntensity = .12 * smooth(.6, 1.6, tc);
     /* 星星：从果核里出来，飞上树顶 */
     const out1 = smooth(1.0, 1.9, tc), fly = smooth(2.0, 3.5, tc);
