@@ -1,7 +1,7 @@
 {
   "mainAssemblyName": "game",
   "resources": {
-    "hash": "sha256-FqPD1Q8DIZGZt2Mz6dVuRzp3uVJtufD6MuupDWdItRU=",
+    "hash": "sha256-KTmy6cuRf7Nd0JtxQaYndmZi3UON5DarfaFXI3PjJFM=",
     "jsModuleNative": {
       "dotnet.native.8.0.34.f7ifxj2smy.js": "sha256-tiX2jh2fBkCLawpDyLkD8pNM5cTk0OPBQ6vSB2/WGS8="
     },
@@ -9,12 +9,12 @@
       "dotnet.runtime.8.0.34.k9ikcqrpw2.js": "sha256-yfeZF+44sm5Vmntzx5cJUWTQnreqOew1wNJPII7IWP4="
     },
     "wasmNative": {
-      "dotnet.native.wasm": "sha256-guiZpLM+Mv2hv4pVWHTfkDZup9shzgbAG1a9ztcvBqw="
+      "dotnet.native.wasm": "sha256-iBo9oaEyTQsDcswMizOspkwp8q7uDlV7xCae5eKjAAA="
     },
     "assembly": {
-      "game.wasm": "sha256-6DE8UaBzUK/B6cTORcxZfm/HEAgGBvH5MGQwGyi6+N4=",
+      "game.wasm": "sha256-c8NhZCRW23Xj94ev2CqtAXcdBDYA19QWs8OrRkJ4RNA=",
       "System.Collections.Concurrent.wasm": "sha256-innOGmSwzdCKwUTSnimSKMvTiRpSQZ275LUzYjqKcSU=",
-      "System.Collections.wasm": "sha256-LZf+1Rqv/r9hai0RnTt8bzlUGduarhueBwxqOBCyG7Y=",
+      "System.Collections.wasm": "sha256-cRuECbETGDahP2L/JBZHW3/r0C3QQCLXOF7NXG3tcp8=",
       "System.Console.wasm": "sha256-x21oyv5xv1/DpgudFPLYWBqxASVUzz+/l142O78nQf0=",
       "System.Linq.wasm": "sha256-WeRY8YZaH7cGCTeRPb1E4ztbgI2ODv8W0DgbQkfPvJk=",
       "System.Memory.wasm": "sha256-X4OMCFSQ+dnLe7Ja5IMR1APSu0a8Ng90i1agM6SdtYA=",

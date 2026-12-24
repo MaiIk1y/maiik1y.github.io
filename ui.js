@@ -1,5 +1,5 @@
 // 界面。Unity 里的每张图片、每段文字对应一个网页元素，位置和颜色由 C# 那边算好。
-import { turn } from './turn.js?v=14b35089';
+import { turn } from './turn.js?v=08a30792';
 const css = c => `rgba(${c.slice(0, 3).map(v => Math.round(Math.max(0, Math.min(1, v)) * 255))},${Math.max(0, Math.min(1, c[3])).toFixed(3)})`;
 const FADE = 'linear-gradient(90deg,#000 0%,#000000f4 12%,#000000d7 25%,#000000ae 37%,#0000007f 50%,#00000050 62%,#00000027 75%,#0000000a 87%,#0000 100%)';
 
@@ -16,7 +16,7 @@ export class Panel {
       if (d.kind === 'text') { it.span = document.createElement('span'); it.span.style.textAlign = /Right/.test(d.align) ? 'right' : /^(Center|Top|Midline|Bottom)$/.test(d.align) ? 'center' : 'left'; el.style.alignItems = /^Top/.test(d.align) ? 'flex-start' : /^Bottom/.test(d.align) ? 'flex-end' : 'center'; it.span.style.whiteSpace = d.wrap ? 'pre-wrap' : 'pre'; el.append(it.span); }
       // 输入框：点进来先全选，接着打字就会换掉原来的内容，和 Unity 里一样
       if (d.kind === 'input') { el.type = 'text'; el.placeholder = d.hint || ''; el.autocomplete = 'off'; el.spellcheck = false; el.setAttribute('autocapitalize', 'characters'); el.style.textAlign = 'center'; let fresh = false; el.addEventListener('focus', () => { fresh = true; this.typing(true); }); el.addEventListener('click', () => { if (fresh) el.select(); fresh = false; }); el.addEventListener('blur', () => this.typing(false)); el.addEventListener('input', () => { const v = this.typed(d.field, el.value); if (v !== el.value) el.value = v; }); it.input = el; }
-      if (d.sprite === 'logo') { el.style.background = 'url(art/logo.webp?v=14b35089) center/contain no-repeat'; it.photo = true; }
+      if (d.sprite === 'logo') { el.style.background = 'url(art/logo.webp?v=08a30792) center/contain no-repeat'; it.photo = true; }
       if (d.focus) el.addEventListener('pointerdown', e => { e.preventDefault(); for (const o of this.items.values()) if (o.d.field === d.focus) o.el.focus(); });
       if (d.act) this.wire(el, d); else if (d.block) el.style.pointerEvents = 'auto'; this.items.set(d.id, it); this.root.append(el);
     }
