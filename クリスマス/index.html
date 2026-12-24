@@ -43,6 +43,11 @@ button:focus-visible,canvas:focus-visible,input:focus-visible,textarea:focus-vis
 <canvas id="stage" tabindex="0" aria-label="雪地上的一颗红苹果。点一下抖掉雪，按住拖动削皮，也可以用方向键。"></canvas>
 
 <style>
+.flat{background:#1d3868 url(tree-tall.jpg) center top/auto 100% no-repeat}
+@media(min-aspect-ratio:3/4){.flat{background-size:cover}}
+@media(min-aspect-ratio:1/1){.flat{background:#1d3868 url(tree-wide.jpg) left top/auto 100% no-repeat}}
+@media(min-aspect-ratio:9/5){.flat{background-size:cover}}
+.flat canvas,.flat #again,.flat #hint,.flat #intro,.flat #mute{display:none}
 #intro{position:fixed;inset:max(9vh,64px) 20px auto;text-align:center;pointer-events:none;transition:opacity .7s;text-shadow:0 1px 18px #1d467566}
 #hint{position:fixed;left:50%;bottom:max(6vh,30px);transform:translateX(-50%);padding:8px 26px;background:var(--night);color:#fff;font:400 21px/1.4 var(--show);white-space:nowrap;transition:opacity .5s;box-shadow:0 6px 24px #0a1a3540}
 #hint.off,#intro.off{opacity:0;pointer-events:none}
@@ -578,7 +583,7 @@ ownFonts();
 reset();
 if (location.hash === '#write') openEdit();
 document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume().catch(() => {}); });
-if (!R) { $('intro').classList.add('off'); say(''); finish(); }   // 设备不支持三维画面时，直接看信
+if (!R) { document.body.classList.add('flat'); finish(); }   // 设备不支持三维画面时，直接看信
 else if (window.__film) window.__card = { S, step, knock, cut, log, act };
 else { let last = performance.now(); const loop = now => { step(min((now - last) / 1000, .05)); last = now; requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
 }
