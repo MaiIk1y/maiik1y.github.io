@@ -1,6 +1,6 @@
 // 画面。C# 那边告诉这里“有哪些物体、各在什么位置”，这里负责画出来。
-import * as T from './lib/three.module.min.js?v=08a30792';
-import * as G from './shaders.js?v=08a30792';
+import * as T from './lib/three.module.min.js?v=2c7634a7';
+import * as G from './shaders.js?v=2c7634a7';
 
 const FLOATS = 13; // 每个移动过的物体占几个数：编号 + 三个轴 + 位置
 const half = T.DataUtils.toHalfFloat;
@@ -71,11 +71,11 @@ export class View {
     const lit = m.kind === 'lit', clear = m.surface > .5, add = m.blend > 1.5, bump = this.picture(m.bump), glowMap = this.picture(m.glowMap, true), map = this.picture(m.map, true), mask = this.picture(m.mask); if (clear && map) { map.wrapS = map.wrapT = m.name === '岩浆硬壳' ? T.RepeatWrapping : T.ClampToEdgeWrapping; }
     const u = { ...this.u, uColor: { value: new T.Vector4(...m.color) }, uMap: { value: map || this.white }, uST: { value: new T.Vector4(...m.st) } }, d = { TAPS: 9 };
     if (lit) { Object.assign(u, { uBump: { value: bump || this.flatBump }, uBumpScale: { value: m.bumpScale }, uSmooth: { value: m.smooth }, uMetal: { value: m.metal }, uGlow: { value: new T.Vector3(...m.glow) }, uGlowMap: { value: glowMap || this.white } }); if (bump) d.BUMP = 1; if (glowMap) d.GLOWMAP = 1; if (mask) { u.uMask = { value: mask }; d.MASK = 1; for (const t of [map, mask, glowMap]) t.wrapS = t.wrapT = T.ClampToEdgeWrapping; } }
-    if (m.kind === 'particle') d.PARTICLE = 1; if (clear) d[add ? 'ADD' : 'ALPHA'] = 1;
-    const make = more => new T.ShaderMaterial({ name: m.name, uniforms: u, defines: { ...d, ...more }, vertexShader: m.kind === 'particle' ? G.PARTICLE_VERTEX : G.VERTEX, fragmentShader: lit ? G.LIT : G.UNLIT, transparent: clear, depthWrite: !clear, side: m.cull < .5 ? T.DoubleSide : T.FrontSide, ...(clear ? add ? { blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor } : { blending: T.NormalBlending } : { blending: T.NoBlending }) });
+    if (clear) d[add ? 'ADD' : 'ALPHA'] = 1;
+    const make = (more, shape) => new T.ShaderMaterial({ name: m.name, uniforms: u, defines: { ...d, ...(m.kind === 'particle' && !shape ? { PARTICLE: 1 } : {}), ...more }, vertexShader: m.kind === 'particle' && !shape ? G.PARTICLE_VERTEX : G.VERTEX, fragmentShader: lit ? G.LIT : G.UNLIT, transparent: clear, depthWrite: !clear, side: m.cull < .5 ? T.DoubleSide : T.FrontSide, ...(clear ? add ? { blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor } : { blending: T.NormalBlending } : { blending: T.NoBlending }) });
     this.looks.set(id, { id, info: m, u, make, order: clear ? /硬壳/.test(m.name) ? 1 : /影子/.test(m.name) ? 2 : 3 : lit ? 0 : 1, solid: null, inst: null });
   }
-  solid(id) { const k = this.looks.get(id); return k.solid ||= k.make(); }
+  solid(id) { const k = this.looks.get(id); return k.solid ||= k.make({}, true); /* 蒸汽柱、泡泡这样的整块模型，不是一颗颗的粒子 */ }
 
   /// 物体出现、消失、换了模型或材质
   change(list) {
