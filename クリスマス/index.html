@@ -47,10 +47,11 @@ button:focus-visible,canvas:focus-visible,input:focus-visible,textarea:focus-vis
 @media(min-aspect-ratio:3/4){.flat{background-size:cover}}
 @media(min-aspect-ratio:1/1){.flat{background:#1d3868 url(tree-wide.jpg) left top/auto 100% no-repeat}}
 @media(min-aspect-ratio:9/5){.flat{background-size:cover}}
-.flat canvas,.flat #again,.flat #hint,.flat #intro,.flat #mute{display:none}
+.flat canvas,.flat #again,.flat #hint,.flat #intro,.flat #tip{display:none}
 #intro{position:fixed;inset:max(9vh,64px) 20px auto;text-align:center;pointer-events:none;transition:opacity .7s;text-shadow:0 1px 18px #1d467566}
 #hint{position:fixed;left:50%;bottom:max(6vh,30px);transform:translateX(-50%);padding:8px 26px;background:var(--night);color:#fff;font:400 21px/1.4 var(--show);white-space:nowrap;transition:opacity .5s;box-shadow:0 6px 24px #0a1a3540}
-#hint.off,#intro.off{opacity:0;pointer-events:none}
+#tip{position:fixed;left:0;right:0;bottom:calc(max(6vh,30px) + 56px);margin:0;text-align:center;color:var(--night);font-size:16px;line-height:1.5;pointer-events:none;transition:opacity .5s}
+#hint.off,#intro.off,#tip.off{opacity:0;pointer-events:none}
 #mute{position:fixed;left:16px;top:16px;width:44px;height:44px;padding:0;background:#10264a80;display:grid;place-items:center}
 #mute svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #mute[aria-pressed=true] .wave{display:none}
@@ -58,7 +59,9 @@ button:focus-visible,canvas:focus-visible,input:focus-visible,textarea:focus-vis
 </style>
 <header id="intro"><h1 id="head">送你一颗平安果</h1></header>
 <button id="hint" type="button" aria-live="polite">苹果正在路上</button>
-<button id="mute" type="button" aria-pressed="false" aria-label="静音"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="x" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
+<p id="tip">有音乐，记得打开声音</p>
+<audio id="song" src="music.mp3" loop preload="auto"></audio>
+<button id="mute" type="button" aria-pressed="true" aria-label="打开音乐"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="x" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
 
 <style>
 #letter{position:fixed;left:0;right:0;bottom:0;padding:0 28px max(26px,4vh);max-width:520px;margin:auto;opacity:0;pointer-events:none;transition:opacity 1.6s}
@@ -136,13 +139,16 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t *
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-/* ───────── 声音：削皮就是在摇一只八音盒，曲子是《平安夜》（1818） ───────── */
-const log = [];                       // 录像时用来合成声音
-let clock = 0, ac = null, out = null, hiss = null, muted = false;
-function wake() {
+/* ───────── 声音：music.mp3 是一整首八音盒《平安夜》（1818），一直循环；敲、削、切的声响当场合成 ───────── */
+const song = $('song'); song.volume = .8;
+let clock = 0, ac = null, out = null, hiss = null, born = 0, muted = false;
+function wake() {   // 手机浏览器规定：手指先碰过屏幕，网页才能出声
+  if (muted || document.hidden || $('edit').open) return;
+  if (song.paused) song.play().catch(() => {});
   if (!ac) {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    ac = new AC(); out = ac.createGain(); out.gain.value = muted ? 0 : .5;
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';   // iPhone 开着静音模式也放得出来
+    ac = new AC(); born = performance.now(); out = ac.createGain(); out.gain.value = .5;
     const d = ac.createDelay(1), fb = ac.createGain(), wet = ac.createGain();
     d.delayTime.value = .23; fb.gain.value = .32; wet.gain.value = .22;
     out.connect(ac.destination); out.connect(d); d.connect(fb); fb.connect(d); d.connect(wet); wet.connect(ac.destination);
@@ -152,11 +158,11 @@ function wake() {
     bp.type = 'bandpass'; bp.frequency.value = 3800; bp.Q.value = .8; hiss = ac.createGain(); hiss.gain.value = 0;
     src.connect(bp); bp.connect(hiss); hiss.connect(out); src.start(); hiss.noise = n;
   }
-  if (ac.state === 'suspended') ac.resume().catch(() => {});
+  if (ac.state !== 'running') ac.resume().catch(() => {});
 }
+const ready = () => ac && (ac.state === 'running' || performance.now() - born < 800);   // 刚打开的那一下也要响
 function pluck(midi, vol = .3) {
-  log.push([clock, 'n', midi, vol]);
-  if (!ac || ac.state !== 'running') return;
+  if (!ready()) return;
   const t = ac.currentTime, f = 440 * 2 ** ((midi - 69) / 12);
   [[1, 1, 1.9], [2.01, .28, .9], [5.4, .12, .16]].forEach(([k, a, len]) => {
     const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f * k;
@@ -165,30 +171,25 @@ function pluck(midi, vol = .3) {
   });
 }
 function crunch(freq, len, vol) {
-  log.push([clock, 'c', freq, len, vol]);
-  if (!ac || ac.state !== 'running') return;
+  if (!ready()) return;
   const t = ac.currentTime, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain();
   s.buffer = hiss.noise; b.type = 'bandpass'; b.frequency.value = freq; b.Q.value = 1.1;
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
   s.connect(b); b.connect(g); g.connect(out); s.start(t, Math.random() * .5); s.stop(t + len);
 }
-const TUNE_A = [[0,79],[1.5,81],[2,79],[3,76],[6,79],[7.5,81],[8,79],[9,76],[12,86],[14,86],[15,83],[18,84],[20,84],[21,79]];
-const TUNE_B = [[0,86],[2,86],[3,89],[4.5,86],[5,83],[6,84],[9,88],[12,84],[13,79],[14,76],[15,79],[16.5,77],[17,74],[18,72],[21,84]];
-const C = [60,64,67], G7 = [59,62,65];
-const withChords = (tune, bars) => tune.map(([b, m]) => [b, m, .3]).concat(bars.flatMap((c, i) => c.map((m, j) => [i * 3 + j, m, .13]))).sort((a, b) => a[0] - b[0]);
-const partA = withChords(TUNE_A, [C, C, C, C, G7, G7, C, C]), partB = withChords(TUNE_B, [G7, G7, C, C, C, G7, C, C]);
 
 /* ───────── 状态 ───────── */
 const S = {};
 function reset() {
-  Object.assign(S, { phase: 'snow', p: 0, want: 0, vel: 0, q: 0, hop: 9, tc: -1, land: -1, idle: 0, spin: 0, spinV: 0, ia: 0, ib: 0, wob: 0 });
+  Object.assign(S, { phase: 'snow', p: 0, want: 0, vel: 0, q: 0, hop: 9, tc: -1, land: -1, idle: 0, spin: 0, spinV: 0, wob: 0, run: [] });
+  $('tip').classList.toggle('off', muted || !song.paused);
   $('intro').classList.remove('off'); say('敲一敲苹果');
   $('letter').classList.remove('on'); $('letter').setAttribute('aria-hidden', 'true');
 }
 function say(t) { const h = $('hint'); if (t) { h.textContent = t; h.classList.remove('off'); } else h.classList.add('off'); }
 function knock() {
   if (S.phase !== 'snow') return;
-  S.phase = 'peel'; S.hop = 0; crunch(420, .12, .9); crunch(1500, .35, .22); burst();
+  S.phase = 'peel'; S.hop = 0; $('tip').classList.add('off'); crunch(420, .12, .9); crunch(1500, .35, .22); burst();
   say('按住苹果，转着削皮');
 }
 function cut() {
@@ -509,8 +510,6 @@ function step(dt) {
     const p0 = S.p; S.p += (S.want - S.p) * (1 - exp(-dt * 9)); if (S.want === 1 && S.p > .9985) S.p = 1;
     const v = (S.p - p0) / max(dt, .001); S.wob += (clamp(v * 7) - S.wob) * min(1, dt * 4);
     if (hiss && ac.state === 'running') hiss.gain.setTargetAtTime(clamp(v * 1.6, 0, .16), ac.currentTime, .05);
-    log.push([clock, 'h', clamp(v * 1.6, 0, .16)]);
-    while (S.ia < partA.length && partA[S.ia][0] <= S.p * 24.6 - .15) { pluck(partA[S.ia][1], partA[S.ia][2]); S.ia++; }
     if (S.p > .02) $('intro').classList.add('off');
     S.idle = v > .004 ? 0 : S.idle + dt;
     if (S.p > .06 && S.idle < .3) say(''); else if (S.idle > 2.5) say(S.p > .5 ? '别停，快到底了' : S.p > .06 ? '继续转，别让皮断了' : '按住苹果，转着削皮');
@@ -519,12 +518,12 @@ function step(dt) {
   if (S.p === 1) S.q = min(1, S.q + dt / 1.1);
   if (S.tc >= 0) {
     const a = S.tc; S.tc += dt;
-    if (a < 2 && S.tc >= 2) [79, 81, 83, 84, 86, 88, 91].forEach((m, i) => { S.run = S.run || []; S.run.push([2 + i * .17, m]); });
-    while (S.run && S.run.length && S.run[0][0] <= S.tc) pluck(S.run.shift()[1], .12);
-    if (S.tc >= 3.5 && S.land < 0) S.land = 0;
+    if (a < 2 && S.tc >= 2) S.run = [84, 86, 88, 91, 93, 96, 98].map((m, i) => [2 + i * .2, m, .12]);                     // 星星往上飞
+    if (S.tc >= 3.5 && S.land < 0) { S.land = 0; S.run.push(...[84, 88, 91, 96, 100].map((m, i) => [3.5 + i * .07, m, .16])); }   // 落到树顶
+    while (S.run.length && S.run[0][0] <= S.tc) { const [, m, v] = S.run.shift(); pluck(m, v); }
   }
   if (S.land >= 0) {
-    S.land += dt; while (S.ib < partB.length && partB[S.ib][0] * .56 <= S.land) { pluck(partB[S.ib][1], partB[S.ib][2]); S.ib++; }
+    S.land += dt;
     if (S.land > .9 && S.phase === 'open') finish();
     S.spinV *= exp(-dt * 1.6); S.spin += (S.spinV + (calm ? 0 : .16)) * dt;
   }
@@ -544,7 +543,7 @@ cv.addEventListener('pointermove', e => {
   else if (S.phase === 'end') { S.spin += dx * .008; S.spinV = mix(S.spinV, dx * .008 / dt, .3); }
 });
 const up = e => { if (!held) return; const tap = held.far < 10; held = null; wake(); S.vel = min(S.vel, .35); if (tap) act(true); };
-for (const k of ['touchend', 'click']) cv.addEventListener(k, wake);
+for (const k of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, e => { if (!(e.target.closest && e.target.closest('#mute'))) wake(); }, true);
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', () => { held = null; });
 function act(tap) {
   if (S.phase === 'snow') knock(); else if (S.phase === 'cut') cut(); else if (S.phase === 'peel') S.vel = max(S.vel, tap ? .22 : .3);
@@ -553,7 +552,10 @@ $('hint').addEventListener('click', () => { wake(); act(); });
 cv.addEventListener('keydown', e => {
   if (/^Arrow|^ $|^Enter$/.test(e.key)) { e.preventDefault(); wake(); if (S.phase === 'end') S.spinV += e.key === 'ArrowLeft' ? -1 : 1; else act(); }
 });
-$('mute').addEventListener('click', () => { muted = !muted; wake(); if (out) out.gain.value = muted ? 0 : .5; $('mute').setAttribute('aria-pressed', muted); $('mute').setAttribute('aria-label', muted ? '打开声音' : '静音'); });
+$('mute').addEventListener('click', () => { muted = !song.paused; if (muted) song.pause(); else wake(); if (out) out.gain.value = muted ? 0 : .5; });
+for (const k of ['play', 'playing', 'pause']) song.addEventListener(k, () => {   // 喇叭图标跟着真正的播放状态走
+  const on = !song.paused; $('mute').setAttribute('aria-pressed', !on); $('mute').setAttribute('aria-label', on ? '关掉音乐' : '打开音乐'); if (on) $('tip').classList.add('off');
+});
 $('again').addEventListener('click', () => { reset(); cv.focus({ preventScroll: true }); });
 
 /* ───────── 写给另一个人 ───────── */
@@ -584,9 +586,14 @@ ownFonts();
 /* ───────── 开始 ───────── */
 reset();
 if (location.hash === '#write') openEdit();
-document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume().catch(() => {}); });
+let goOn = false;   // 切到别的应用就停，回来接着放
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { goOn = !song.paused; song.pause(); if (ac) ac.suspend(); } else if (goOn) wake();
+});
+if (!$('edit').open) song.play().catch(() => {});   // 有的浏览器允许一打开就放，先试一下；不行就等手指碰屏幕
+document.addEventListener('WeixinJSBridgeReady', () => { try { WeixinJSBridge.invoke('getNetworkType', {}, () => song.play().catch(() => {})); } catch (e) {} });   // 微信里可以直接放
 if (!R) { document.body.classList.add('flat'); finish(); }   // 设备不支持三维画面时，直接看信
-else if (window.__film) window.__card = { S, step, knock, cut, log, act };
+else if (window.__film) window.__card = { S, step, knock, cut, act };
 else { let last = performance.now(); const loop = now => { step(min((now - last) / 1000, .05)); last = now; requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
 }
 </script>
