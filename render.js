@@ -1,6 +1,6 @@
 // 画面。C# 那边告诉这里“有哪些物体、各在什么位置”，这里负责画出来。
-import * as T from './lib/three.module.min.js?v=6133514d';
-import * as G from './shaders.js?v=6133514d';
+import * as T from './lib/three.module.min.js?v=138a2cf4';
+import * as G from './shaders.js?v=138a2cf4';
 
 const FLOATS = 13; // 每个移动过的物体占几个数：编号 + 三个轴 + 位置
 const half = T.DataUtils.toHalfFloat;

@@ -1,20 +1,20 @@
 // 键盘、鼠标、手柄、触屏。读到之后都交给游戏里原来的操作脚本，规则和 Unity 里一样。
-import { turn } from './turn.js?v=6133514d';
+import { turn } from './turn.js?v=138a2cf4';
 const KEYS = { KeyA: 'a', KeyD: 'd', KeyS: 's', KeyW: 'w', KeyE: 'e', KeyR: 'r', Space: 'space', ShiftLeft: 'lshift', ShiftRight: 'rshift', Enter: 'enter', NumpadEnter: 'enter', Numpad0: 'num0', ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Escape: 'esc', KeyP: 'esc' };
 
 export class Input {
   constructor(game, canvas, sound) {
-    this.game = game; this.canvas = canvas; this.sound = sound; this.typing = false; this.want = false; this.playing = false; this.locked = false; this.lostAt = this.escAt = this.askedAt = this.fingerAt = -1e9; this.ever = false; this.tries = 0; this.at = null; this.push = null; this.then = 0; this.padsOff = false; this.padCount = 0; this.touch = null; this.refused = 0; this.used = 'keys'; this.held = new Set();
+    this.game = game; this.canvas = canvas; this.sound = sound; this.typing = false; this.want = false; this.playing = false; this.locked = false; this.lostAt = this.escAt = this.askedAt = this.lockedAt = this.asking = -1e9; this.fingerAt = -1e9; this.ever = false; this.tries = 0; this.at = null; this.push = null; this.then = 0; this.padsOff = false; this.padCount = 0; this.touch = null; this.refused = 0; this.used = 'keys'; this.held = new Set();
     addEventListener('keydown', e => this.key(e, true)); addEventListener('keyup', e => this.key(e, false)); addEventListener('blur', () => this.release()); document.addEventListener('visibilitychange', () => document.hidden && this.release());
     canvas.addEventListener('contextmenu', e => e.preventDefault()); addEventListener('contextmenu', e => { if (this.playing) e.preventDefault(); });
     // 按一下鼠标或键盘，浏览器才肯把鼠标交给游戏，所以每次都顺便要一次
     for (const n of ['pointerdown', 'pointerup', 'click']) addEventListener(n, e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') this.fingerAt = performance.now(); else this.ask(); }, { capture: true });
     addEventListener('mousedown', e => { if (this.playing && (this.locked || e.target === canvas)) this.game.MouseButton(e.button, true); }); addEventListener('mouseup', e => this.game.MouseButton(e.button, false));
     // 滑动鼠标就转镜头，不用按住。浏览器不肯锁住鼠标时，就看指针走了多远
-    addEventListener('mousemove', e => { if (this.locked) { this.game.MouseMove(limit(e.movementX), -limit(e.movementY)); return; } if (performance.now() - this.fingerAt < 1200) return; const was = this.at; this.at = { x: e.clientX, y: e.clientY, sx: e.screenX, sy: e.screenY }; if (!this.free()) return; if (was) this.game.MouseMove(limit(e.screenX - was.sx), -limit(e.screenY - was.sy)); this.push = edge(e.clientX, e.clientY); });
+    addEventListener('mousemove', e => { if (this.locked) { if (performance.now() - this.lockedAt < 180) return; /* 刚锁住时浏览器会报一串假的大位移，不能让镜头被甩歪 */ this.game.MouseMove(limit(e.movementX), -limit(e.movementY)); return; } if (performance.now() - this.fingerAt < 1200) return; const was = this.at; this.at = { x: e.clientX, y: e.clientY, sx: e.screenX, sy: e.screenY }; if (!this.free()) return; if (was) this.game.MouseMove(limit(e.screenX - was.sx), -limit(e.screenY - was.sy)); this.push = edge(e.clientX, e.clientY); });
     document.documentElement.addEventListener('mouseleave', () => { this.at = this.push = null; });
-    document.addEventListener('pointerlockchange', () => { const now = document.pointerLockElement === canvas; if (now === this.locked) return; this.locked = now; if (now) { this.refused = 0; this.ever = true; this.at = this.push = null; } else { this.release(); if (this.want) this.lost(); } });
-    document.addEventListener('pointerlockerror', () => this.refused++); document.addEventListener('fullscreenchange', () => this.game.SetFullscreen(!!document.fullscreenElement));
+    document.addEventListener('pointerlockchange', () => { this.lockedAt = performance.now(); this.asking = -1e9; const now = document.pointerLockElement === canvas; if (now === this.locked) return; this.locked = now; if (now) { this.refused = 0; this.ever = true; this.at = this.push = null; } else { this.release(); if (this.want) this.lost(); } });
+    document.addEventListener('pointerlockerror', () => { this.refused++; this.asking = -1e9; }); document.addEventListener('fullscreenchange', () => this.game.SetFullscreen(!!document.fullscreenElement));
     for (const n of ['pointerdown', 'keydown', 'touchend']) addEventListener(n, () => this.sound.wake(), { capture: true });
   }
   key(e, down) {
@@ -25,13 +25,14 @@ export class Input {
   /// 玩的时候按 Esc，浏览器会先收回鼠标，按键不一定传得到游戏，所以鼠标被收回就当作按了 Esc
   lost() { const t = performance.now(); if (t - this.escAt < 350) return; this.lostAt = t; this.game.Key('esc', true); this.game.Key('esc', false); }
   /// 锁不住鼠标，但人在用鼠标玩：靠指针的位置来转镜头
-  free() { return this.want && this.playing && !this.locked && this.used !== 'touch'; }
+  free() { return this.want && this.playing && !this.locked && this.used !== 'touch' && performance.now() - this.asking > 1200; }
   /// 趁着刚按了一下，再要一次。从来没成功过、又被拒绝了很多次的浏览器就不烦它了
   ask() { if (performance.now() - this.askedAt > 250 && (this.ever || this.refused < 40)) this.lock(); }
   lock() {
     if (!this.want || this.locked || this.used === 'touch' || !this.canvas.requestPointerLock) return; this.askedAt = performance.now(); clearTimeout(this.again);
+    if (this.asking < 0) this.asking = this.askedAt; // 等浏览器答复的这一下，指针会被它挪来挪去，不能算成滑鼠标；一直不答复就不等了
     // 刚按过 Esc，浏览器要等一秒多才肯再锁一次，所以多试几秒
-    const failed = () => { clearTimeout(this.again); if (this.tries++ < 9) this.again = setTimeout(() => this.lock(), 450); };
+    const failed = () => { this.asking = -1e9; clearTimeout(this.again); if (this.tries++ < 9) this.again = setTimeout(() => this.lock(), 450); };
     try { const p = this.canvas.requestPointerLock(); if (p?.catch) p.catch(failed); } catch { failed(); }
   }
   /// 每一帧：want 是游戏想不想锁住鼠标
