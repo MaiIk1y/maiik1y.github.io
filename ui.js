@@ -1,5 +1,5 @@
 // 界面。Unity 里的每张图片、每段文字对应一个网页元素，位置和颜色由 C# 那边算好。
-import { turn } from './turn.js?v=99b95919';
+import { turn } from './turn.js?v=5f1ffb95';
 const css = c => `rgba(${c.slice(0, 3).map(v => Math.round(Math.max(0, Math.min(1, v)) * 255))},${Math.max(0, Math.min(1, c[3])).toFixed(3)})`;
 const FADE = 'linear-gradient(90deg,#000 0%,#000000f4 12%,#000000d7 25%,#000000ae 37%,#0000007f 50%,#00000050 62%,#00000027 75%,#0000000a 87%,#0000 100%)';
 

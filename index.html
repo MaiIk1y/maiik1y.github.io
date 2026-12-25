@@ -15,7 +15,7 @@
 <style>
 :root{color-scheme:dark;--ink:#fff3e4;--fire:#ff8a3c;--vh:1vh;--vw:1vw}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#140a10;color:var(--ink);font-family:Game,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+html,body{touch-action:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;margin:0;height:100%;overflow:hidden;background:#140a10;color:var(--ink);font-family:Game,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
 #all{position:fixed;left:0;top:0;width:100%;height:100%;transform-origin:0 0;overflow:hidden}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #ui{position:fixed;left:0;top:0;width:0;height:0;transform-origin:0 0;pointer-events:none}
@@ -25,6 +25,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#140a10;color:var(--in
 input.u{border:0;outline:0;background:none;padding:0;margin:0;font-family:inherit;line-height:1.448;pointer-events:auto;user-select:text;-webkit-user-select:text}
 input.u{text-transform:uppercase}
 input.u::placeholder{color:var(--hint);opacity:1;text-transform:none}
+#grab{position:fixed;left:50%;top:18%;transform:translateX(-50%);max-width:84%;padding:10px 20px;border-radius:14px;background:#1c1018d9;font-size:17px;line-height:1.5;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:2}
+#grab.on{opacity:1}
 #touch{position:fixed;inset:0;display:none;touch-action:none;pointer-events:none}
 #touch.show{display:block}
 #touch .area{position:absolute;inset:0;pointer-events:auto;touch-action:none}
@@ -67,11 +69,12 @@ input.u::placeholder{color:var(--hint);opacity:1;text-transform:none}
 <canvas id="view" aria-label="游戏画面"></canvas>
 <div id="ui"></div>
 <div id="touch"></div>
+<div id="grab" role="status"></div>
 <div id="load"><h1>锁链攀登</h1><div id="rail"><div id="bar"></div></div><p id="state">正在准备……</p><p id="how">WASD 移动　空格跳　E 收链　鼠标转镜头</p></div>
 <div id="trouble" hidden><b>出了点问题，把下面这段发给 Claude 就能修</b><pre id="why"></pre><button id="hide" type="button">关掉</button></div>
 <div id="corner"><claude-share hidden><button type="button">邀请朋友</button></claude-share><span id="say" hidden><claude-comment hidden><button type="button">留言</button></claude-comment></span><button id="tell" type="button" hidden>告诉 Claude 哪里要改</button></div>
 <form id="note" hidden><label for="words">想改哪里？会连同你现在的位置一起发到你和 Claude 的对话里。</label><textarea id="words" maxlength="900" placeholder="例如：这个台子太远了，跳不过去"></textarea><div><button class="go" type="submit">发给 Claude</button><button id="never" type="button">取消</button><span id="sent" role="status"></span></div></form>
 </div>
-<script type="module" src="./main.js?v=99b95919"></script>
+<script type="module" src="./main.js?v=5f1ffb95"></script>
 </body>
 </html>
