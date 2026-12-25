@@ -1,5 +1,5 @@
 // 声音
-import { SOUNDS } from './assets.js?v=2c7634a7';
+import { SOUNDS } from './assets.js?v=de7a06c9';
 
 export class Sound {
   constructor() { this.clips = {}; this.voices = new Map(); this.master = 1; this.ctx = null; const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { this.ctx = new A({ latencyHint: 'interactive' }); } catch { return; } this.out = this.ctx.createGain(); this.out.connect(this.ctx.destination); }
