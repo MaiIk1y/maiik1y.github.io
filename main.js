@@ -1,7 +1,7 @@
 // 网页试玩版的主程序：下载 → 启动游戏 → 每一帧让 C# 算、让网页画。
 // 玩法、手感、关卡、界面都来自 Unity 工程里的同一批 C# 脚本（编译在 engine/ 里），这里只负责“显示器、键盘和音箱”。
-import { ART, SOUNDS, FILES, FONT, ENGINE, THINGS } from './assets.js?v=ed3c1534';
-import { turn, steady } from './turn.js?v=ed3c1534';
+import { ART, SOUNDS, FILES, FONT, ENGINE, THINGS } from './assets.js?v=7dd4bba6';
+import { turn, steady } from './turn.js?v=7dd4bba6';
 
 const SITE = !window.claude && !/claude/.test(location.hostname); // 是放在普通网址上的版本（不用登录），还是 Claude 里的页面
 const DESK = location.protocol === 'game:'; // 装在电脑上的版本（Mac、Windows）
@@ -16,7 +16,7 @@ turn.fit(); addEventListener('resize', turn.fit); let refit = () => turn.fit(), 
 const total = Object.values(ART).reduce((a, b) => a + b[1], 0) + Object.entries(SOUNDS).reduce((a, [name, b]) => name.startsWith('song_') ? a : a + b[1], 0) + FONT + THINGS + Object.values(ENGINE).reduce((a, b) => a + b, 0); let got = 0, shown = -1;
 function progress(more) { got += more; const p = Math.min(99, Math.floor(got / total * 100)); if (p === shown) return; shown = p; $('bar').style.width = p + '%'; $('state').textContent = DESK ? `正在打开 ${p}%` : `正在下载 ${p}%（共 ${(total / 1048576).toFixed(0)} MB）`; }
 async function download(url, tries = 3) {
-  for (let i = 1; ; i++) { let mine = 0; try { const r = await fetch(url + '?v=ed3c1534'); if (!r.ok) throw new Error(url + ' ' + r.status); if (!r.body) { const b = await r.arrayBuffer(); progress(b.byteLength); return b; } const read = r.body.getReader(), parts = []; for (;;) { const { done, value } = await read.read(); if (done) break; parts.push(value); mine += value.length; progress(value.length); } const out = new Uint8Array(mine); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out.buffer; } catch (e) { progress(-mine); if (i >= tries) throw e; await new Promise(k => setTimeout(k, 600 * i)); } }
+  for (let i = 1; ; i++) { let mine = 0; try { const r = await fetch(url + '?v=7dd4bba6'); if (!r.ok) throw new Error(url + ' ' + r.status); if (!r.body) { const b = await r.arrayBuffer(); progress(b.byteLength); return b; } const read = r.body.getReader(), parts = []; for (;;) { const { done, value } = await read.read(); if (done) break; parts.push(value); mine += value.length; progress(value.length); } const out = new Uint8Array(mine); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out.buffer; } catch (e) { progress(-mine); if (i >= tries) throw e; await new Promise(k => setTimeout(k, 600 * i)); } }
 }
 async function image(file) { const bytes = await download('art/' + file), type = /webp$/.test(file) ? 'image/webp' : /png$/.test(file) ? 'image/png' : 'image/jpeg', i = new Image(); i.src = URL.createObjectURL(new Blob([bytes], { type })); await i.decode(); return i; }
 
@@ -26,13 +26,13 @@ addEventListener('error', e => trouble(e.message + (e.filename ? `（${e.filenam
 
 async function start(kept) {
   if (typeof WebAssembly !== 'object') throw new Error('这个浏览器太旧了，请换新一点的 Chrome、Edge、Firefox 或 Safari。');
-  progress(0); const { Sound } = await import('./sound.js?v=ed3c1534'), sound = new Sound(), pictures = {}, wait = [];
-  const engine = (async () => { const { dotnet } = await import('./engine/dotnet.js?v=ed3c1534'); return dotnet.withResourceLoader((type, name, url) => type === 'dotnetjs' ? url : download(url).then(b => new Response(b, { headers: { 'Content-Type': /wasm$/.test(name) ? 'application/wasm' : 'application/octet-stream' } }))).create(); })();
-  const lib = import('./render.js?v=ed3c1534'); for (const [name, [file]] of Object.entries(ART)) if (file !== 'logo.webp') wait.push(image(file).then(i => pictures[name] = i)); else wait.push(image(file)); // logo 由界面自己显示，先放进缓存
+  progress(0); const { Sound } = await import('./sound.js?v=7dd4bba6'), sound = new Sound(), pictures = {}, wait = [];
+  const engine = (async () => { const { dotnet } = await import('./engine/dotnet.js?v=7dd4bba6'); return dotnet.withResourceLoader((type, name, url) => type === 'dotnetjs' ? url : download(url).then(b => new Response(b, { headers: { 'Content-Type': /wasm$/.test(name) ? 'application/wasm' : 'application/octet-stream' } }))).create(); })();
+  const lib = import('./render.js?v=7dd4bba6'); for (const [name, [file]] of Object.entries(ART)) if (file !== 'logo.webp') wait.push(image(file).then(i => pictures[name] = i)); else wait.push(image(file)); // logo 由界面自己显示，先放进缓存
   wait.push(download('art/font.woff2').then(async b => { const f = new FontFace('Game', b); document.fonts.add(await f.load()); })); for (const [name, [file]] of Object.entries(SOUNDS)) if (!name.startsWith('song_')) /* 音乐方块的曲子快走到时才下载 */ wait.push(download('audio/' + file).then(b => { sound.decode(name, b); }));
   const things = Promise.all([lib, download('art/things.wasm')]).then(([{ unpack }, b]) => unpack(b)); const [runtime, { View, texture }, models] = await Promise.all([engine, lib, things, ...wait]); $('bar').style.width = '100%'; $('state').textContent = '正在搭关卡……'; await new Promise(r => setTimeout(r, 40));
 
-  const { Panel } = await import('./ui.js?v=ed3c1534'), { Input, Touch } = await import('./input.js?v=ed3c1534'), { Net } = await import(SITE ? './p2p.js?v=ed3c1534' : './net.js'), { Talk } = await import('./talk.js?v=ed3c1534'), canvas = $('view'), view = new View(canvas, Object.fromEntries(Object.entries(pictures).map(([k, i]) => [k, texture(i)])), models); let input = null;
+  const { Panel } = await import('./ui.js?v=7dd4bba6'), { Input, Touch } = await import('./input.js?v=7dd4bba6'), { Net } = await import(SITE ? './p2p.js?v=7dd4bba6' : './net.js'), { Talk } = await import('./talk.js?v=7dd4bba6'), canvas = $('view'), view = new View(canvas, Object.fromEntries(Object.entries(pictures).map(([k, i]) => [k, texture(i)])), models); let input = null;
   const bytes = m => m.slice().buffer, exports = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName), game = exports.Web;
   const net = new Net(game, { invited, server: test.get('peer') || '' }); net.api();
   const panel = new Panel($('ui'), { send: (id, what, x, y) => game.UiEvent(id, what, x, y), typed: (id, v) => { const m = v.length > 12 && /(?:加入码[：:\s]*|#)([A-Za-z0-9]{6})(?![A-Za-z0-9])/.exec(v); return game.UiText(id, m ? m[1].toUpperCase() : v.slice(0, 12)); }, typing: on => { game.SetTyping(on); input.typing = on; if (on) input.release(); }, clicked: () => { input.used = input.last; } });
